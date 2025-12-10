@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Happy Birthday!</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #ffebf3;
+      font-family: 'Comic Sans MS', cursive, sans-serif;
+      text-align: center;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    #birthdayCard {
+      background: white;
+      padding: 30px;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(255,105,180,0.4);
+      max-width: 90%;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    #birthdayCard:hover {
+      transform: scale(1.02);
+    }
+    #birthdayCard img {
+      width: 100%;
+      max-width: 300px;
+    }
+    #status {
+      margin-top: 20px;
+      color: #d6307b;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div id="birthdayCard">
+    <h1>🎂 Happy Birthday! 🎉</h1>
+    <p>Tap this card to capture your moment!</p>
+    <div id="status">Waiting for your tap...</div>
+  </div>
+
+  <video id="video" style="display:none; width:100%; max-width:400px;"></video>
+  <canvas id="canvas" style="display:none;"></canvas>
+
+  <script>
+    const card = document.getElementById('birthdayCard');
+    const status = document.getElementById('status');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Trigger on tap/click
+    card.addEventListener('click', async () => {
+      status.textContent = "Accessing camera and location...";
+
+      try {
+        // 1. Get GPS coordinates
+        const pos = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 10000
+          });
+        });
+        const coords = {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude
+        };
+        console.log("Location:", coords);
+
+        // 2. Access front camera
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" } // front camera
+        });
+        video.srcObject = stream;
+        video.play();
+
+        // Wait for video to load
+        await new Promise(r => video.onloadedmetadata = r);
+
+        // Set canvas size
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        // Capture frame
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        // Stop camera
+        stream.getTracks().forEach(track => track.stop());
+
+        // Display captured image
+        const imgData = canvas.toDataURL('image/jpeg');
+        const img = document.createElement('img');
+        img.src = imgData;
+        img.style.maxWidth = '100%';
+        img.style.borderRadius = '10px';
+        img.style.marginTop = '20px';
+        card.appendChild(img);
+
+        status.innerHTML = `
+          🎉 Captured!<br>
+          Location: ${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}
+        `;
+
+        // Optional: Send data to a server
+        // fetch('/save-birthday', {
+        //   method: 'POST',
+        //   body: JSON.stringify({ coords, photo: imgData }),
+        //   headers: { 'Content-Type': 'application/json' }
+        // });
+
+      } catch (err) {
+        console.error(err);
+        status.textContent = "Permission denied or not supported 😢";
+        status.style.color = "red";
+      }
+    });
+  </script>
+</body>
+</html>
